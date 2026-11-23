@@ -18,39 +18,16 @@ public class Rental {
     public Rental(long id, Client client, Equipment equipment,
                   LocalDate issueDate, LocalDate plannedReturnDate) {
         if (id <= 0) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "ID выдачи должен быть положительным"
-            );
+            throw new AppException(ErrorCode.VALIDATION,
+                    "ID выдачи должен быть положительным");
         }
 
         if (client == null || equipment == null) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "Укажите клиента и снаряжение"
-            );
+            throw new AppException(ErrorCode.VALIDATION,
+                    "Укажите клиента и снаряжение");
         }
 
-        if (issueDate == null || plannedReturnDate == null) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "Укажите даты выдачи и возврата"
-            );
-        }
-
-        if (issueDate.isAfter(LocalDate.now())) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "Дата выдачи не может быть в будущем"
-            );
-        }
-
-        if (plannedReturnDate.isBefore(issueDate)) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "Плановая дата возврата не может быть раньше даты выдачи"
-            );
-        }
+        validateIssueDates(issueDate, plannedReturnDate);
 
         this.id = id;
         this.client = client;
@@ -58,6 +35,23 @@ public class Rental {
         this.issueDate = issueDate;
         this.plannedReturnDate = plannedReturnDate;
         this.status = RentalStatus.ACTIVE;
+    }
+
+    public static void validateIssueDates(LocalDate issueDate, LocalDate plannedReturnDate) {
+        if (issueDate == null || plannedReturnDate == null) {
+            throw new AppException(ErrorCode.VALIDATION,
+                    "Укажите даты выдачи и возврата");
+        }
+
+        if (issueDate.isAfter(LocalDate.now())) {
+            throw new AppException(ErrorCode.VALIDATION,
+                    "Дата выдачи не может быть в будущем");
+        }
+
+        if (plannedReturnDate.isBefore(issueDate)) {
+            throw new AppException(ErrorCode.VALIDATION,
+                    "Плановая дата возврата не может быть раньше даты выдачи");
+        }
     }
 
     public long getId() {
@@ -90,31 +84,23 @@ public class Rental {
 
     public void markAsReturned(LocalDate returnDate) {
         if (status == RentalStatus.RETURNED) {
-            throw new AppException(
-                    ErrorCode.BUSINESS_RULE,
-                    "По этой выдаче снаряжение уже возвращено"
-            );
+            throw new AppException(ErrorCode.BUSINESS_RULE,
+                    "По этой выдаче снаряжение уже возвращено");
         }
 
         if (returnDate == null) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "Укажите фактическую дату возврата"
-            );
+            throw new AppException(ErrorCode.VALIDATION,
+                    "Укажите фактическую дату возврата");
         }
 
         if (returnDate.isBefore(issueDate)) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "Дата возврата не может быть раньше даты выдачи"
-            );
+            throw new AppException(ErrorCode.VALIDATION,
+                    "Дата возврата не может быть раньше даты выдачи");
         }
 
         if (returnDate.isAfter(LocalDate.now())) {
-            throw new AppException(
-                    ErrorCode.VALIDATION,
-                    "Фактическая дата возврата не может быть в будущем"
-            );
+            throw new AppException(ErrorCode.VALIDATION,
+                    "Фактическая дата возврата не может быть в будущем");
         }
 
         this.actualReturnDate = returnDate;
