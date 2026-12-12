@@ -1,8 +1,5 @@
 package ru.vsu.cs.domain;
 
-import ru.vsu.cs.exception.AppException;
-import ru.vsu.cs.exception.ErrorCode;
-
 import java.time.LocalDate;
 
 public class Rental {
@@ -17,41 +14,23 @@ public class Rental {
 
     public Rental(long id, Client client, Equipment equipment,
                   LocalDate issueDate, LocalDate plannedReturnDate) {
-        if (id <= 0) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "ID выдачи должен быть положительным");
-        }
+        this(id, client, equipment, issueDate, plannedReturnDate, null, RentalStatus.ACTIVE);
+    }
 
-        if (client == null || equipment == null) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "Укажите клиента и снаряжение");
-        }
-
-        validateIssueDates(issueDate, plannedReturnDate);
-
+    private Rental(long id, Client client, Equipment equipment, LocalDate issueDate,
+                   LocalDate plannedReturnDate, LocalDate actualReturnDate, RentalStatus status) {
         this.id = id;
         this.client = client;
         this.equipment = equipment;
         this.issueDate = issueDate;
         this.plannedReturnDate = plannedReturnDate;
-        this.status = RentalStatus.ACTIVE;
+        this.actualReturnDate = actualReturnDate;
+        this.status = status;
     }
 
-    public static void validateIssueDates(LocalDate issueDate, LocalDate plannedReturnDate) {
-        if (issueDate == null || plannedReturnDate == null) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "Укажите даты выдачи и возврата");
-        }
-
-        if (issueDate.isAfter(LocalDate.now())) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "Дата выдачи не может быть в будущем");
-        }
-
-        if (plannedReturnDate.isBefore(issueDate)) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "Плановая дата возврата не может быть раньше даты выдачи");
-        }
+    public static Rental restore(long id, Client client, Equipment equipment, LocalDate issueDate,
+                                 LocalDate plannedReturnDate, LocalDate actualReturnDate, RentalStatus status) {
+        return new Rental(id, client, equipment, issueDate, plannedReturnDate, actualReturnDate, status);
     }
 
     public long getId() {
@@ -83,26 +62,6 @@ public class Rental {
     }
 
     public void markAsReturned(LocalDate returnDate) {
-        if (status == RentalStatus.RETURNED) {
-            throw new AppException(ErrorCode.BUSINESS_RULE,
-                    "По этой выдаче снаряжение уже возвращено");
-        }
-
-        if (returnDate == null) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "Укажите фактическую дату возврата");
-        }
-
-        if (returnDate.isBefore(issueDate)) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "Дата возврата не может быть раньше даты выдачи");
-        }
-
-        if (returnDate.isAfter(LocalDate.now())) {
-            throw new AppException(ErrorCode.VALIDATION,
-                    "Фактическая дата возврата не может быть в будущем");
-        }
-
         this.actualReturnDate = returnDate;
         this.status = RentalStatus.RETURNED;
     }

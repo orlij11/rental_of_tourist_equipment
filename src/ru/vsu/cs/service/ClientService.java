@@ -3,7 +3,6 @@ package ru.vsu.cs.service;
 import ru.vsu.cs.domain.Client;
 import ru.vsu.cs.exception.AppException;
 import ru.vsu.cs.exception.ErrorCode;
-import ru.vsu.cs.id.IdProvider;
 import ru.vsu.cs.repository.ClientRepository;
 import ru.vsu.cs.validation.InputValidator;
 
@@ -12,28 +11,17 @@ import java.util.Optional;
 
 public class ClientService {
     private final ClientRepository clientRepository;
-    private final IdProvider idProvider;
     private final InputValidator validator;
 
-    public ClientService(ClientRepository clientRepository,
-                         IdProvider idProvider,
-                         InputValidator validator) {
+    public ClientService(ClientRepository clientRepository, InputValidator validator) {
         this.clientRepository = clientRepository;
-        this.idProvider = idProvider;
         this.validator = validator;
     }
 
     public Client addClient(String fullName, String phone) {
         validator.validateClient(fullName, phone);
 
-        Client client = new Client(
-                idProvider.nextId(),
-                fullName.trim(),
-                phone.trim()
-        );
-
-        clientRepository.save(client);
-        return client;
+        return clientRepository.create(fullName.trim(), phone.trim());
     }
 
     public List<Client> getAllClients() {

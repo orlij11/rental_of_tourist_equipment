@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface EquipmentRepository {
-    void save(Equipment equipment);
+    /** Returns an empty result if the inventory number is already in use. */
+    Optional<Equipment> create(String name, String inventoryNumber);
 
     Optional<Equipment> findById(long id);
 

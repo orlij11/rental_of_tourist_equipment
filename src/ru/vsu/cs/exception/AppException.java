@@ -8,6 +8,11 @@ public class AppException extends RuntimeException {
         this.code = code;
     }
 
+    public AppException(ErrorCode code, String message, Throwable cause) {
+        super(message, cause);
+        this.code = code;
+    }
+
     public ErrorCode getCode() {
         return code;
     }

@@ -3,10 +3,11 @@ package ru.vsu.cs.factory;
 import ru.vsu.cs.service.ClientService;
 import ru.vsu.cs.service.EquipmentService;
 import ru.vsu.cs.service.RentalService;
-import ru.vsu.cs.ui.ConsoleCommands;
 import ru.vsu.cs.ui.ConsoleHelper;
 import ru.vsu.cs.ui.ConsoleUI;
-import ru.vsu.cs.ui.command.Command;
+import ru.vsu.cs.ui.command.ClientCommands;
+import ru.vsu.cs.ui.command.EquipmentCommands;
+import ru.vsu.cs.ui.command.RentalCommands;
 
 public final class ConsoleUIFactory {
     private ConsoleUIFactory() {
@@ -16,16 +17,11 @@ public final class ConsoleUIFactory {
                                    EquipmentService equipment,
                                    RentalService rentals) {
         ConsoleHelper console = new ConsoleHelper();
-        ConsoleCommands actions = new ConsoleCommands(console, clients, equipment, rentals);
         ConsoleUI ui = new ConsoleUI(console);
 
-        ui.register("client-add", new Command("Добавить клиента", actions::addClient));
-        ui.register("client-list", new Command("Показать клиентов", actions::showClients));
-        ui.register("equipment-add", new Command("Добавить снаряжение", actions::addEquipment));
-        ui.register("equipment-list", new Command("Показать снаряжение", actions::showEquipment));
-        ui.register("rental-create", new Command("Выдать снаряжение", actions::createRental));
-        ui.register("rental-return", new Command("Вернуть снаряжение", actions::returnEquipment));
-        ui.register("rental-list", new Command("Показать выдачи", actions::showRentals));
+        new ClientCommands(console, clients).commands().forEach(ui::register);
+        new EquipmentCommands(console, equipment).commands().forEach(ui::register);
+        new RentalCommands(console, rentals).commands().forEach(ui::register);
 
         return ui;
     }

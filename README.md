@@ -9,14 +9,55 @@
 
 ## Запуск
 
-Нужен JDK 21. Сборка выполняется через Gradle Wrapper.
+### Через Docker Compose
+
+Запусти Docker Desktop или Docker Engine с плагином Compose. Выполни команду в корне проекта.
+При первой сборке Docker скачает образы, а Gradle загрузит зависимости.
+
+```powershell
+docker compose run --build --rm app
+```
+
+Compose соберёт приложение, дождётся готовности PostgreSQL и откроет консольное меню.
+При старте Flyway применяет миграции из `src/main/resources/db/migration`.
+В меню введи `help` для списка команд или `exit` для выхода.
+
+Данные PostgreSQL сохраняются в томе `postgres_data`. Чтобы остановить базу, выполни `docker compose down`.
+
+Если порт `5433` занят, перед запуском укажи свободный порт через `RENTAL_DB_PORT`.
+В PowerShell используй `$env:RENTAL_DB_PORT = '55432'`, в Bash или Zsh — `export RENTAL_DB_PORT=55432`.
+
+### Локально из PowerShell
+
+Нужен JDK 21. Подними только PostgreSQL и запусти приложение через Gradle Wrapper.
+
+```powershell
+docker compose up -d --wait db
+$rentalDbPort = if ($env:RENTAL_DB_PORT) { $env:RENTAL_DB_PORT } else { '5433' }
+$env:DB_URL = "jdbc:postgresql://127.0.0.1:${rentalDbPort}/tourist_equipment"
+$env:DB_USER = 'tourist'
+$env:DB_PASSWORD = 'tourist_dev'
+.\gradlew.bat --console=plain run
+```
+
+Если русские символы отображаются неправильно, выполни `chcp 65001` перед запуском приложения в PowerShell.
+
+## Проверка работы
+
+1. Создай клиента через `client-add` и предмет через `equipment-add`. Запомни показанные ID.
+2. Оформи выдачу через `rental-create` и попробуй снова выдать тот же предмет.
+3. Верни предмет через `rental-return`, затем заверши приложение через `exit`.
+4. Запусти приложение заново и проверь клиента, снаряжение и выдачу командами
+   `client-list`, `equipment-list` и `rental-list`. У выдачи должны сохраниться статус и дата возврата.
 
 ## Структура
 
 | Пакет | Назначение |
 | --- | --- |
 | `domain` | Клиенты, снаряжение, выдачи и статусы |
-| `repository` и `repository.memory` | Интерфейсы хранилищ и хранение в памяти |
+| `config` | Подключение к PostgreSQL и запуск миграций Flyway |
+| `repository` и `repository.jdbc` | Интерфейсы хранилищ и работа с PostgreSQL через JDBC |
+| `repository.memory` | Реализации хранилищ в памяти |
 | `service` | Операции с клиентами, снаряжением и выдачами |
 | `validation` | Проверка вводимых данных |
 | `id` | Генерация идентификаторов |

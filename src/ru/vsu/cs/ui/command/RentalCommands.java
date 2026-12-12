@@ -1,79 +1,31 @@
-package ru.vsu.cs.ui;
+package ru.vsu.cs.ui.command;
 
-import ru.vsu.cs.domain.Client;
-import ru.vsu.cs.domain.Equipment;
 import ru.vsu.cs.domain.Rental;
 import ru.vsu.cs.domain.RentalStatus;
-import ru.vsu.cs.service.ClientService;
-import ru.vsu.cs.service.EquipmentService;
 import ru.vsu.cs.service.RentalService;
+import ru.vsu.cs.ui.ConsoleHelper;
 
 import java.time.LocalDate;
 import java.util.List;
 
-public class ConsoleCommands {
+public final class RentalCommands {
     private final ConsoleHelper console;
-    private final ClientService clientService;
-    private final EquipmentService equipmentService;
     private final RentalService rentalService;
 
-    public ConsoleCommands(ConsoleHelper console,
-                           ClientService clientService,
-                           EquipmentService equipmentService,
-                           RentalService rentalService) {
+    public RentalCommands(ConsoleHelper console, RentalService rentalService) {
         this.console = console;
-        this.clientService = clientService;
-        this.equipmentService = equipmentService;
         this.rentalService = rentalService;
     }
 
-    public void addClient() {
-        String fullName = console.readString("ФИО клиента: ");
-        String phone = console.readString("Телефон: ");
-
-        Client client = clientService.addClient(fullName, phone);
-        console.printLine("Клиент добавлен. ID: " + client.getId());
+    public List<Command> commands() {
+        return List.of(
+                new Command("rental-create", "Выдать снаряжение", this::createRental),
+                new Command("rental-return", "Вернуть снаряжение", this::returnEquipment),
+                new Command("rental-list", "Показать выдачи", this::showRentals)
+        );
     }
 
-    public void showClients() {
-        List<Client> clients = clientService.getAllClients();
-
-        if (clients.isEmpty()) {
-            console.printLine("Клиентов пока нет.");
-            return;
-        }
-
-        console.printLine("ID | ФИО | Телефон");
-        for (Client client : clients) {
-            console.printLine(client.getId() + " | " + client.getFullName()
-                    + " | " + client.getPhone());
-        }
-    }
-
-    public void addEquipment() {
-        String name = console.readString("Название снаряжения: ");
-        String inventoryNumber = console.readString("Инвентарный номер: ");
-
-        Equipment equipment = equipmentService.addEquipment(name, inventoryNumber);
-        console.printLine("Снаряжение добавлено. ID: " + equipment.getId());
-    }
-
-    public void showEquipment() {
-        List<Equipment> items = equipmentService.getAllEquipment();
-
-        if (items.isEmpty()) {
-            console.printLine("Снаряжения пока нет.");
-            return;
-        }
-
-        console.printLine("ID | Название | Инвентарный номер");
-        for (Equipment equipment : items) {
-            console.printLine(equipment.getId() + " | " + equipment.getName()
-                    + " | " + equipment.getInventoryNumber());
-        }
-    }
-
-    public void createRental() {
+    private void createRental() {
         long clientId = console.readLong("ID клиента: ");
         long equipmentId = console.readLong("ID снаряжения: ");
         LocalDate issueDate = console.readDate("Дата выдачи (ГГГГ-ММ-ДД): ");
@@ -85,7 +37,7 @@ public class ConsoleCommands {
         console.printLine("Выдача оформлена. ID: " + rental.getId());
     }
 
-    public void returnEquipment() {
+    private void returnEquipment() {
         long rentalId = console.readLong("ID выдачи: ");
         LocalDate actualReturnDate = console.readDate(
                 "Фактическая дата возврата (ГГГГ-ММ-ДД): ");
@@ -94,9 +46,8 @@ public class ConsoleCommands {
         console.printLine("Возврат оформлен.");
     }
 
-    public void showRentals() {
+    private void showRentals() {
         List<Rental> rentals = rentalService.getAllRentals();
-
         if (rentals.isEmpty()) {
             console.printLine("Выдач пока нет.");
             return;

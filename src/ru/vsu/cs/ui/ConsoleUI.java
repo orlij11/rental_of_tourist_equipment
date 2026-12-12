@@ -6,7 +6,6 @@ import ru.vsu.cs.ui.command.Command;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NoSuchElementException;
 
 public class ConsoleUI {
     private final ConsoleHelper console;
@@ -15,12 +14,12 @@ public class ConsoleUI {
 
     public ConsoleUI(ConsoleHelper console) {
         this.console = console;
-        register("help", new Command("Показать список команд", this::showHelp));
-        register("exit", new Command("Завершить работу", () -> running = false));
+        register(new Command("help", "Показать список команд", this::showHelp));
+        register(new Command("exit", "Завершить работу", () -> running = false));
     }
 
-    public void register(String name, Command command) {
-        String key = normalize(name);
+    public void register(Command command) {
+        String key = normalize(command.name());
 
         if (key.isEmpty()) {
             throw new IllegalArgumentException("Имя команды не должно быть пустым");
@@ -53,7 +52,7 @@ public class ConsoleUI {
                 command.execute();
             } catch (AppException e) {
                 console.printLine("Ошибка: " + e.getMessage());
-            } catch (NoSuchElementException e) {
+            } catch (ConsoleHelper.EndOfInputException e) {
                 running = false;
             }
         }

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Scanner;
+import java.util.function.Function;
 
 public class ConsoleHelper {
     private final Scanner scanner = new Scanner(
@@ -16,33 +17,34 @@ public class ConsoleHelper {
 
     public String readString(String prompt) {
         System.out.print(prompt);
+        if (!scanner.hasNextLine()) {
+            throw new EndOfInputException();
+        }
         return scanner.nextLine().trim();
     }
 
     public long readLong(String prompt) {
-        while (true) {
-            String value = readString(prompt);
-
-            try {
-                return Long.parseLong(value);
-            } catch (NumberFormatException e) {
-                printLine("Введите целое число, например 1.");
-            }
-        }
+        return readParsed(prompt, Long::parseLong, "Введите целое число, например 1.");
     }
 
     public LocalDate readDate(String prompt) {
-        while (true) {
-            String value = readString(prompt);
+        return readParsed(prompt, LocalDate::parse,
+                "Введите существующую дату в формате ГГГГ-ММ-ДД, например 2026-11-15.");
+    }
 
+    private <T> T readParsed(String prompt, Function<String, T> parser, String errorMessage) {
+        T value = null;
+        while (value == null) {
+            String input = readString(prompt);
             try {
-                return LocalDate.parse(value);
-            } catch (DateTimeParseException e) {
-                printLine(
-                        "Введите существующую дату в формате ГГГГ-ММ-ДД,"
-                                + " например 2026-11-15."
-                );
+                value = parser.apply(input);
+            } catch (NumberFormatException | DateTimeParseException e) {
+                printLine(errorMessage);
             }
         }
+        return value;
+    }
+
+    static final class EndOfInputException extends RuntimeException {
     }
 }

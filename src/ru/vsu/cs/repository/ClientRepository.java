@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ClientRepository {
-    void save(Client client);
+    Client create(String fullName, String phone);
 
     Optional<Client> findById(long id);
 
