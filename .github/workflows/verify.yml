@@ -30,7 +30,8 @@ jobs:
         run: |
           python3 scripts/backup.py backup backups/check.dump
           python3 scripts/backup.py restore backups/check.dump rental_restore_ci
-          docker compose exec -T db psql -U tourist -d rental_restore_ci -v ON_ERROR_STOP=1 +            -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM rentals WHERE status = 'RETURNED') THEN RAISE EXCEPTION 'Missing restored rental'; END IF; END \$\$;"
+          docker compose exec -T db psql -U tourist -d rental_restore_ci -v ON_ERROR_STOP=1 \
+            -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM rentals WHERE status = 'RETURNED') THEN RAISE EXCEPTION 'Missing restored rental'; END IF; END \$\$;"
       - name: Collect logs on failure
         if: failure()
         run: docker compose logs --no-color db web
