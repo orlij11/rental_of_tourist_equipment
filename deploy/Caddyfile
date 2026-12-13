@@ -1,0 +1,5 @@
+{$RENTAL_DOMAIN} {
+    @health path /health/*
+    respond @health 404
+    reverse_proxy web:8080
+}

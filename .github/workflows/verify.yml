@@ -1,0 +1,40 @@
+name: Verify rental application
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare disposable credentials
+        run: python3 scripts/setup_demo.py
+      - name: Build and start the application
+        run: docker compose up --wait --wait-timeout 120 --build web
+      - name: Verify the browser journeys
+        run: python3 scripts/test_web.py
+      - name: Verify recovery after PostgreSQL restarts
+        run: |
+          docker compose stop db
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health/live)" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health/ready)" = 503
+          docker compose up --wait --wait-timeout 45 db
+          curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
+      - name: Restore a backup to a separate database
+        run: |
+          python3 scripts/backup.py backup backups/check.dump
+          python3 scripts/backup.py restore backups/check.dump rental_restore_ci
+          docker compose exec -T db psql -U tourist -d rental_restore_ci -v ON_ERROR_STOP=1 \
+            -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM rentals WHERE status = 'RETURNED') THEN RAISE EXCEPTION 'Missing restored rental'; END IF; END \$\$;"
+      - name: Collect logs on failure
+        if: failure()
+        run: docker compose logs --no-color db web
+      - name: Stop containers
+        if: always()
+        run: docker compose down

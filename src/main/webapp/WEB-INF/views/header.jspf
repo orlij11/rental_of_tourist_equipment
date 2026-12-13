@@ -1,0 +1,38 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:url var="rentalsUrl" value="/rentals"/>
+<c:url var="clientsUrl" value="/clients"/>
+<c:url var="equipmentUrl" value="/equipment"/>
+<c:url var="auditUrl" value="/admin/audit"/>
+<c:url var="logoutUrl" value="/logout"/>
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><c:out value="${pageTitle}"/> · Прокат снаряжения</title>
+    <link rel="stylesheet" href="<c:url value='/assets/style.css'/>">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Перейти к содержимому</a>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="${rentalsUrl}">Прокат снаряжения</a>
+            <c:if test="${not empty staffName}">
+                <nav aria-label="Разделы">
+                    <a href="${rentalsUrl}" aria-current="${section eq 'rentals' ? 'page' : 'false'}">Выдачи</a>
+                    <a href="${clientsUrl}" aria-current="${section eq 'clients' ? 'page' : 'false'}">Клиенты</a>
+                    <a href="${equipmentUrl}" aria-current="${section eq 'equipment' ? 'page' : 'false'}">Снаряжение</a>
+                    <c:if test="${admin}">
+                        <a href="${auditUrl}" aria-current="${section eq 'audit' ? 'page' : 'false'}">Журнал действий</a>
+                    </c:if>
+                </nav>
+                <form class="staff-menu" method="post" action="${logoutUrl}">
+                    <%@ include file="csrf.jspf" %>
+                    <span><c:out value="${staffName}"/></span>
+                    <button class="secondary-button" type="submit">Выйти</button>
+                </form>
+            </c:if>
+        </div>
+    </header>
+    <main class="container main-content" id="main-content" tabindex="-1">
+        <h1><c:out value="${pageTitle}"/></h1>

@@ -1,0 +1,49 @@
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+
+  app:
+    profiles: [maintenance]
+
+  web:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      DB_USER: rental_web
+      DB_PASSWORD_FILE: /run/secrets/runtime_password
+      RENTAL_MIGRATE: "false"
+      RENTAL_SECURE: "true"
+    secrets: !override
+      - runtime_password
+      - staff_accounts
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      RENTAL_DOMAIN: "${RENTAL_DOMAIN:?Set the production hostname}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+secrets:
+  staff_accounts:
+    file: ${RENTAL_ACCOUNTS_FILE:-.secrets/prod/accounts.tsv}
+  runtime_password:
+    file: ${RENTAL_RUNTIME_PASSWORD_FILE:-.secrets/runtime-password}
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,69 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tourist_equipment
+      POSTGRES_USER: tourist
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    ports:
+      - "127.0.0.1:${RENTAL_DB_PORT:-5434}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tourist", "-d", "tourist_equipment"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      target: console
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/tourist_equipment
+      DB_USER: tourist
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      TZ: Europe/Moscow
+    secrets:
+      - db_password
+    stdin_open: true
+    tty: true
+
+  web:
+    build:
+      context: .
+      target: web
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/tourist_equipment
+      DB_USER: tourist
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      RENTAL_ACCOUNTS_FILE: /run/secrets/staff_accounts
+      TZ: Europe/Moscow
+    secrets:
+      - db_password
+      - staff_accounts
+    ports:
+      - "127.0.0.1:${RENTAL_WEB_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; read -r status <&3; [[ \"$$status\" == *' 200 '* ]]"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+secrets:
+  db_password:
+    file: ${RENTAL_DB_PASSWORD_FILE:-.secrets/db-password}
+  staff_accounts:
+    file: ${RENTAL_ACCOUNTS_FILE:-.secrets/accounts.tsv}
+
+volumes:
+  postgres_data:
