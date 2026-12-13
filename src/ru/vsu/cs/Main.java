@@ -9,7 +9,13 @@ import javax.sql.DataSource;
 public class Main {
     public static void main(String[] args) {
         DataSource dataSource = DatabaseConfig.createDataSource();
-        DatabaseMigrator.migrate(dataSource);
+        if (args.length == 1 && "--migrate-only".equals(args[0])) {
+            DatabaseMigrator.migrate(dataSource);
+            return;
+        }
+        if (DatabaseConfig.migrateOnStartup()) {
+            DatabaseMigrator.migrate(dataSource);
+        }
         ApplicationFactory.create(dataSource).run();
     }
 }

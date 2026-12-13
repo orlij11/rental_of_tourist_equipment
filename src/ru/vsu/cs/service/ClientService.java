@@ -19,9 +19,18 @@ public class ClientService {
     }
 
     public Client addClient(String fullName, String phone) {
-        validator.validateClient(fullName, phone);
+        return addClient(fullName, phone, "console");
+    }
 
-        return clientRepository.create(fullName.trim(), phone.trim());
+    public Client addClient(String fullName, String phone, String actor) {
+        validator.validateClient(fullName, phone);
+        return clientRepository.create(fullName.trim(), phone.trim(), actor);
+    }
+
+    public void correctClient(long id, String fullName, String phone, String version, String actor) {
+        validator.validateClient(fullName, phone);
+        clientRepository.update(id, fullName.trim(), phone.trim(), version, actor)
+                .orElseThrow(() -> clientNotFound(id));
     }
 
     public List<Client> getAllClients() {
@@ -32,12 +41,13 @@ public class ClientService {
         Optional<Client> result = clientRepository.findById(id);
 
         if (result.isEmpty()) {
-            throw new AppException(
-                    ErrorCode.NOT_FOUND,
-                    "Клиент с ID " + id + " не найден"
-            );
+            throw clientNotFound(id);
         }
 
         return result.get();
+    }
+
+    private AppException clientNotFound(long id) {
+        return new AppException(ErrorCode.NOT_FOUND, "Клиент с ID " + id + " не найден");
     }
 }

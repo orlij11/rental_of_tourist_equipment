@@ -9,9 +9,19 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RentalRepository {
-    Rental create(Client client, Equipment equipment, LocalDate issueDate, LocalDate plannedReturnDate);
+    default Rental create(Client client, Equipment equipment, LocalDate issueDate, LocalDate plannedReturnDate) {
+        return create(client, equipment, issueDate, plannedReturnDate, "console");
+    }
 
-    Optional<Rental> markAsReturned(long id, LocalDate actualReturnDate);
+    default Optional<Rental> markAsReturned(long id, LocalDate date) {
+        return markAsReturned(id, date, "console");
+    }
+
+    Rental create(Client client, Equipment equipment, LocalDate issueDate, LocalDate plannedReturnDate, String actor);
+
+    Optional<Rental> markAsReturned(long id, LocalDate actualReturnDate, String actor);
+
+    boolean updatePlannedReturn(long id, LocalDate plannedReturnDate, String version, String actor);
 
     Optional<Rental> findById(long id);
 

@@ -4,6 +4,7 @@ import ru.vsu.cs.domain.Equipment;
 import ru.vsu.cs.exception.AppException;
 import ru.vsu.cs.exception.ErrorCode;
 import ru.vsu.cs.repository.EquipmentRepository;
+import ru.vsu.cs.validation.RecordVersion;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -36,9 +37,14 @@ public final class JdbcEquipmentRepository implements EquipmentRepository {
     }
 
     @Override
-    public Optional<Equipment> create(String name, String inventoryNumber) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(INSERT_EQUIPMENT)) {
+    public Optional<Equipment> create(String name, String inventoryNumber, String actor) {
+        return JdbcTransaction.run(dataSource, actor, "Не удалось сохранить снаряжение в базе данных",
+                connection -> insertEquipment(connection, name, inventoryNumber));
+    }
+
+    private Optional<Equipment> insertEquipment(Connection connection, String name, String inventoryNumber)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_EQUIPMENT)) {
             statement.setString(1, name);
             statement.setString(2, inventoryNumber);
 
@@ -48,9 +54,32 @@ public final class JdbcEquipmentRepository implements EquipmentRepository {
                 }
                 return Optional.empty();
             }
-        } catch (SQLException e) {
-            throw new AppException(ErrorCode.DATABASE, "Не удалось сохранить снаряжение в базе данных", e);
         }
+    }
+
+    @Override
+    public Optional<Equipment> update(long id, String name, String inventoryNumber, String version, String actor) {
+        return JdbcTransaction.run(dataSource, actor, "Не удалось исправить данные снаряжения", connection -> {
+            Optional<Equipment> current = findOne(connection, SELECT_BY_ID + " FOR UPDATE", id);
+            if (current.isEmpty()) {
+                return Optional.empty();
+            }
+            RecordVersion.requireCurrent(version, RecordVersion.of(current.get()));
+            try (var statement = connection.prepareStatement(
+                    "UPDATE equipment SET name = ?, inventory_number = ? WHERE id = ? RETURNING id, name, inventory_number")) {
+                statement.setString(1, name);
+                statement.setString(2, inventoryNumber);
+                statement.setLong(3, id);
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(readEquipment(rows)) : Optional.empty();
+                }
+            } catch (SQLException exception) {
+                if ("23505".equals(exception.getSQLState())) {
+                    throw new AppException(ErrorCode.BUSINESS_RULE, "Этот инвентарный номер уже используется");
+                }
+                throw exception;
+            }
+        });
     }
 
     @Override
@@ -81,19 +110,24 @@ public final class JdbcEquipmentRepository implements EquipmentRepository {
     }
 
     private Optional<Equipment> findOne(String sql, Object parameter) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setObject(1, parameter);
-
-            try (ResultSet rows = statement.executeQuery()) {
-                return rows.next() ? Optional.of(readEquipment(rows)) : Optional.empty();
-            }
+        try (Connection connection = dataSource.getConnection()) {
+            return findOne(connection, sql, parameter);
         } catch (SQLException e) {
             throw new AppException(ErrorCode.DATABASE, "Не удалось найти снаряжение в базе данных", e);
         }
     }
 
-    private static Equipment readEquipment(ResultSet row) throws SQLException {
+    private Optional<Equipment> findOne(Connection connection, String sql, Object parameter) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, parameter);
+
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() ? Optional.of(readEquipment(rows)) : Optional.empty();
+            }
+        }
+    }
+
+    static Equipment readEquipment(ResultSet row) throws SQLException {
         return new Equipment(row.getLong("id"), row.getString("name"), row.getString("inventory_number"));
     }
 }

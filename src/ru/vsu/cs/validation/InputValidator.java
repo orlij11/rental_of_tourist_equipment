@@ -16,12 +16,19 @@ public class InputValidator {
                     "ФИО клиента не должно быть пустым");
         }
 
+        if (fullName.trim().length() > 160) {
+            throw new AppException(ErrorCode.VALIDATION, "ФИО клиента должно содержать не более 160 символов");
+        }
+
         if (phone == null || phone.isBlank()) {
             throw new AppException(ErrorCode.VALIDATION,
                     "Телефон клиента не должен быть пустым");
         }
 
         String value = phone.trim();
+        if (value.length() > 40) {
+            throw new AppException(ErrorCode.VALIDATION, "Телефон должен содержать не более 40 символов");
+        }
         int digitCount = value.replaceAll("[^0-9]", "").length();
 
         if (digitCount < 7 || digitCount > 15 || !PHONE_FORMAT.matcher(value).matches()) {
@@ -36,9 +43,16 @@ public class InputValidator {
                     "Название снаряжения не должно быть пустым");
         }
 
+        if (name.trim().length() > 160) {
+            throw new AppException(ErrorCode.VALIDATION, "Название снаряжения должно содержать не более 160 символов");
+        }
+
         if (inventoryNumber == null || inventoryNumber.isBlank()) {
             throw new AppException(ErrorCode.VALIDATION,
                     "Инвентарный номер не должен быть пустым");
+        }
+        if (inventoryNumber.trim().length() > 80) {
+            throw new AppException(ErrorCode.VALIDATION, "Инвентарный номер должен содержать не более 80 символов");
         }
     }
 }

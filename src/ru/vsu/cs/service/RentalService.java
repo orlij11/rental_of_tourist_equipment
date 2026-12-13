@@ -26,16 +26,31 @@ public class RentalService {
 
     public Rental createRental(long clientId, long equipmentId,
                                LocalDate issueDate, LocalDate plannedReturnDate) {
+        return createRental(clientId, equipmentId, issueDate, plannedReturnDate, "console");
+    }
+
+    public Rental createRental(long clientId, long equipmentId, LocalDate issueDate,
+                               LocalDate plannedReturnDate, String actor) {
         RentalValidator.validateIssueDates(issueDate, plannedReturnDate);
 
         Client client = clientService.getClientById(clientId);
         Equipment equipment = equipmentService.getEquipmentById(equipmentId);
-        return rentalRepository.create(client, equipment, issueDate, plannedReturnDate);
+        return rentalRepository.create(client, equipment, issueDate, plannedReturnDate, actor);
     }
 
     public Rental returnEquipment(long rentalId, LocalDate actualReturnDate) {
-        return rentalRepository.markAsReturned(rentalId, actualReturnDate)
+        return returnEquipment(rentalId, actualReturnDate, "console");
+    }
+
+    public Rental returnEquipment(long rentalId, LocalDate actualReturnDate, String actor) {
+        return rentalRepository.markAsReturned(rentalId, actualReturnDate, actor)
                 .orElseThrow(() -> rentalNotFound(rentalId));
+    }
+
+    public void correctPlannedReturn(long id, LocalDate plannedReturnDate, String version, String actor) {
+        if (!rentalRepository.updatePlannedReturn(id, plannedReturnDate, version, actor)) {
+            throw rentalNotFound(id);
+        }
     }
 
     public List<Rental> getAllRentals() {

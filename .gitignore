@@ -1,6 +1,9 @@
 ### Gradle ###
 .gradle/
 build/
+.secrets/
+.env
+backups/
 
 ### IntelliJ IDEA ###
 .idea/

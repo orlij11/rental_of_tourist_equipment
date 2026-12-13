@@ -13,12 +13,20 @@ public final class ApplicationFactory {
     }
 
     public static ConsoleUI create(DataSource dataSource) {
+        Services services = createServices(dataSource);
+        return ConsoleUIFactory.create(services.clients(), services.equipment(), services.rentals());
+    }
+
+    public static Services createServices(DataSource dataSource) {
         InputValidator validator = new InputValidator();
 
         ClientService clients = ClientServiceFactory.create(dataSource, validator);
         EquipmentService equipment = EquipmentServiceFactory.create(dataSource, validator);
         RentalService rentals = RentalServiceFactory.create(dataSource, clients, equipment);
 
-        return ConsoleUIFactory.create(clients, equipment, rentals);
+        return new Services(clients, equipment, rentals);
+    }
+
+    public record Services(ClientService clients, EquipmentService equipment, RentalService rentals) {
     }
 }

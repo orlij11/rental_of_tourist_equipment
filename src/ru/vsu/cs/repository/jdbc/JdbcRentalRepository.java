@@ -8,6 +8,7 @@ import ru.vsu.cs.exception.AppException;
 import ru.vsu.cs.exception.ErrorCode;
 import ru.vsu.cs.repository.RentalRepository;
 import ru.vsu.cs.validation.RentalValidator;
+import ru.vsu.cs.validation.RecordVersion;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -33,7 +34,7 @@ public final class JdbcRentalRepository implements RentalRepository {
             VALUES (?, ?, ?, ?)
             RETURNING id
             """;
-    private static final String SELECT_RENTALS = """
+    static final String SELECT_RENTALS = """
             SELECT r.id, r.issue_date, r.planned_return_date, r.actual_return_date, r.status,
                    c.id AS client_id, c.full_name, c.phone,
                    e.id AS equipment_id, e.name AS equipment_name, e.inventory_number
@@ -55,8 +56,9 @@ public final class JdbcRentalRepository implements RentalRepository {
     }
 
     @Override
-    public Rental create(Client client, Equipment equipment, LocalDate issueDate, LocalDate plannedReturnDate) {
-        return inTransaction("Не удалось сохранить выдачу в базе данных", connection -> {
+    public Rental create(Client client, Equipment equipment, LocalDate issueDate,
+                         LocalDate plannedReturnDate, String actor) {
+        return JdbcTransaction.run(dataSource, actor, "Не удалось сохранить выдачу в базе данных", connection -> {
             // Serialize the availability check and insert for the same equipment.
             lockEquipment(connection, equipment.getId());
             validateAvailability(connection, equipment.getId(), issueDate);
@@ -78,8 +80,8 @@ public final class JdbcRentalRepository implements RentalRepository {
     }
 
     @Override
-    public Optional<Rental> markAsReturned(long id, LocalDate actualReturnDate) {
-        return inTransaction("Не удалось сохранить возврат в базе данных", connection -> {
+    public Optional<Rental> markAsReturned(long id, LocalDate actualReturnDate, String actor) {
+        return JdbcTransaction.run(dataSource, actor, "Не удалось сохранить возврат в базе данных", connection -> {
             Optional<Rental> existing = findOne(connection, SELECT_BY_ID + " FOR UPDATE OF r", id);
             if (existing.isEmpty()) {
                 return existing;
@@ -98,6 +100,23 @@ public final class JdbcRentalRepository implements RentalRepository {
             }
 
             return existing;
+        });
+    }
+
+    @Override
+    public boolean updatePlannedReturn(long id, LocalDate plannedReturnDate, String version, String actor) {
+        return JdbcTransaction.run(dataSource, actor, "Не удалось исправить плановую дату возврата", connection -> {
+            Optional<Rental> existing = findOne(connection, SELECT_BY_ID + " FOR UPDATE OF r", id);
+            if (existing.isEmpty()) {
+                return false;
+            }
+            RecordVersion.requireCurrent(version, RecordVersion.of(existing.get()));
+            RentalValidator.validateIssueDates(existing.get().getIssueDate(), plannedReturnDate);
+            try (var statement = connection.prepareStatement("UPDATE rentals SET planned_return_date = ? WHERE id = ?")) {
+                statement.setObject(1, plannedReturnDate);
+                statement.setLong(2, id);
+                return statement.executeUpdate() == 1;
+            }
         });
     }
 
@@ -172,7 +191,7 @@ public final class JdbcRentalRepository implements RentalRepository {
         return rentals;
     }
 
-    private Rental readRental(ResultSet row) throws SQLException {
+    static Rental readRental(ResultSet row) throws SQLException {
         Client client = new Client(row.getLong("client_id"), row.getString("full_name"), row.getString("phone"));
         Equipment equipment = new Equipment(row.getLong("equipment_id"), row.getString("equipment_name"),
                 row.getString("inventory_number"));
@@ -181,30 +200,5 @@ public final class JdbcRentalRepository implements RentalRepository {
                 row.getObject("planned_return_date", LocalDate.class),
                 row.getObject("actual_return_date", LocalDate.class),
                 RentalStatus.valueOf(row.getString("status")));
-    }
-
-    private <T> T inTransaction(String failureMessage, Transaction<T> transaction) {
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                T result = transaction.execute(connection);
-                connection.commit();
-                return result;
-            } catch (SQLException | RuntimeException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-                throw e;
-            }
-        } catch (SQLException e) {
-            throw new AppException(ErrorCode.DATABASE, failureMessage, e);
-        }
-    }
-
-    @FunctionalInterface
-    private interface Transaction<T> {
-        T execute(Connection connection) throws SQLException;
     }
 }

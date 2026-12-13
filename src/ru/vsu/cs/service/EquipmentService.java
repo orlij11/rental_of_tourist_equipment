@@ -19,16 +19,26 @@ public class EquipmentService {
     }
 
     public Equipment addEquipment(String name, String inventoryNumber) {
+        return addEquipment(name, inventoryNumber, "console");
+    }
+
+    public Equipment addEquipment(String name, String inventoryNumber, String actor) {
         validator.validateEquipment(name, inventoryNumber);
 
         String trimmedName = name.trim();
         String trimmedInventoryNumber = inventoryNumber.trim();
 
-        return equipmentRepository.create(trimmedName, trimmedInventoryNumber)
+        return equipmentRepository.create(trimmedName, trimmedInventoryNumber, actor)
                 .orElseThrow(() -> new AppException(
                         ErrorCode.BUSINESS_RULE,
                         "Снаряжение с инвентарным номером " + trimmedInventoryNumber + " уже существует"
                 ));
+    }
+
+    public void correctEquipment(long id, String name, String inventoryNumber, String version, String actor) {
+        validator.validateEquipment(name, inventoryNumber);
+        equipmentRepository.update(id, name.trim(), inventoryNumber.trim(), version, actor)
+                .orElseThrow(() -> equipmentNotFound(id));
     }
 
     public List<Equipment> getAllEquipment() {
@@ -39,12 +49,13 @@ public class EquipmentService {
         Optional<Equipment> result = equipmentRepository.findById(id);
 
         if (result.isEmpty()) {
-            throw new AppException(
-                    ErrorCode.NOT_FOUND,
-                    "Снаряжение с ID " + id + " не найдено"
-            );
+            throw equipmentNotFound(id);
         }
 
         return result.get();
+    }
+
+    private AppException equipmentNotFound(long id) {
+        return new AppException(ErrorCode.NOT_FOUND, "Снаряжение с ID " + id + " не найдено");
     }
 }

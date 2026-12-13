@@ -4,6 +4,7 @@ import ru.vsu.cs.domain.Client;
 import ru.vsu.cs.exception.AppException;
 import ru.vsu.cs.exception.ErrorCode;
 import ru.vsu.cs.repository.ClientRepository;
+import ru.vsu.cs.validation.RecordVersion;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -33,9 +34,13 @@ public final class JdbcClientRepository implements ClientRepository {
     }
 
     @Override
-    public Client create(String fullName, String phone) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(INSERT_CLIENT)) {
+    public Client create(String fullName, String phone, String actor) {
+        return JdbcTransaction.run(dataSource, actor, "Не удалось сохранить клиента в базе данных",
+                connection -> insertClient(connection, fullName, phone));
+    }
+
+    private Client insertClient(Connection connection, String fullName, String phone) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_CLIENT)) {
             statement.setString(1, fullName);
             statement.setString(2, phone);
 
@@ -45,22 +50,44 @@ public final class JdbcClientRepository implements ClientRepository {
                 }
                 throw new AppException(ErrorCode.DATABASE, "База данных не вернула ID клиента");
             }
-        } catch (SQLException e) {
-            throw new AppException(ErrorCode.DATABASE, "Не удалось сохранить клиента в базе данных", e);
         }
     }
 
     @Override
-    public Optional<Client> findById(long id) {
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(SELECT_BY_ID)) {
-            statement.setLong(1, id);
+    public Optional<Client> update(long id, String fullName, String phone, String version, String actor) {
+        return JdbcTransaction.run(dataSource, actor, "Не удалось исправить данные клиента", connection -> {
+            Optional<Client> current = findById(connection, SELECT_BY_ID + " FOR UPDATE", id);
+            if (current.isEmpty()) {
+                return Optional.empty();
+            }
+            RecordVersion.requireCurrent(version, RecordVersion.of(current.get()));
+            try (var statement = connection.prepareStatement(
+                    "UPDATE clients SET full_name = ?, phone = ? WHERE id = ? RETURNING id, full_name, phone")) {
+                statement.setString(1, fullName);
+                statement.setString(2, phone);
+                statement.setLong(3, id);
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() ? Optional.of(readClient(rows)) : Optional.empty();
+                }
+            }
+        });
+    }
 
+    @Override
+    public Optional<Client> findById(long id) {
+        try (Connection connection = dataSource.getConnection()) {
+            return findById(connection, SELECT_BY_ID, id);
+        } catch (SQLException e) {
+            throw new AppException(ErrorCode.DATABASE, "Не удалось найти клиента в базе данных", e);
+        }
+    }
+
+    private Optional<Client> findById(Connection connection, String sql, long id) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
             try (ResultSet rows = statement.executeQuery()) {
                 return rows.next() ? Optional.of(readClient(rows)) : Optional.empty();
             }
-        } catch (SQLException e) {
-            throw new AppException(ErrorCode.DATABASE, "Не удалось найти клиента в базе данных", e);
         }
     }
 
@@ -81,7 +108,7 @@ public final class JdbcClientRepository implements ClientRepository {
         return clients;
     }
 
-    private static Client readClient(ResultSet row) throws SQLException {
+    static Client readClient(ResultSet row) throws SQLException {
         return new Client(row.getLong("id"), row.getString("full_name"), row.getString("phone"));
     }
 }

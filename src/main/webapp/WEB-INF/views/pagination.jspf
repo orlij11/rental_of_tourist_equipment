@@ -1,0 +1,26 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${page gt 1 or hasNextPage}">
+    <nav class="pagination" aria-label="Страницы списка">
+        <c:if test="${page gt 1}">
+            <c:url var="previousPage" value="${pagePath}">
+                <c:param name="page" value="${page - 1}"/>
+                <c:if test="${not empty q}"><c:param name="q" value="${q}"/></c:if>
+                <c:if test="${overdue}"><c:param name="overdue" value="1"/></c:if>
+                <c:if test="${not empty clientQ}"><c:param name="clientQ" value="${clientQ}"/></c:if>
+                <c:if test="${not empty equipmentQ}"><c:param name="equipmentQ" value="${equipmentQ}"/></c:if>
+            </c:url>
+            <a href="<c:out value='${previousPage}'/>">Назад</a>
+        </c:if>
+        <span>Страница ${page}</span>
+        <c:if test="${hasNextPage}">
+            <c:url var="nextPage" value="${pagePath}">
+                <c:param name="page" value="${page + 1}"/>
+                <c:if test="${not empty q}"><c:param name="q" value="${q}"/></c:if>
+                <c:if test="${overdue}"><c:param name="overdue" value="1"/></c:if>
+                <c:if test="${not empty clientQ}"><c:param name="clientQ" value="${clientQ}"/></c:if>
+                <c:if test="${not empty equipmentQ}"><c:param name="equipmentQ" value="${equipmentQ}"/></c:if>
+            </c:url>
+            <a href="<c:out value='${nextPage}'/>">Далее</a>
+        </c:if>
+    </nav>
+</c:if>

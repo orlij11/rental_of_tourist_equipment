@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'application'
+    id 'war'
 }
 
 group = 'ru.vsu.cs'
@@ -17,6 +18,10 @@ repositories {
 }
 
 dependencies {
+    compileOnly 'jakarta.servlet:jakarta.servlet-api:6.0.0'
+    providedCompile 'org.apache.tomcat:tomcat-jdbc:10.1.63'
+    runtimeOnly 'jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:3.0.0'
+    runtimeOnly 'org.glassfish.web:jakarta.servlet.jsp.jstl:3.0.1'
     implementation 'org.flywaydb:flyway-core:13.12.2'
     runtimeOnly 'org.flywaydb:flyway-database-postgresql:13.12.2'
     implementation 'org.postgresql:postgresql:42.7.15'
@@ -26,6 +31,7 @@ sourceSets {
     main {
         java {
             srcDirs = ['src']
+            include 'ru/**/*.java'
         }
     }
 }
@@ -36,6 +42,10 @@ application {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+tasks.named('war') {
+    archiveFileName = 'tourist-equipment.war'
 }
 
 tasks.named('run') {

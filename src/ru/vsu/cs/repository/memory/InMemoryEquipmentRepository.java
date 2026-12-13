@@ -1,8 +1,11 @@
 package ru.vsu.cs.repository.memory;
 
 import ru.vsu.cs.domain.Equipment;
+import ru.vsu.cs.exception.AppException;
+import ru.vsu.cs.exception.ErrorCode;
 import ru.vsu.cs.id.IdProvider;
 import ru.vsu.cs.repository.EquipmentRepository;
+import ru.vsu.cs.validation.RecordVersion;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +18,7 @@ public class InMemoryEquipmentRepository implements EquipmentRepository {
     private final IdProvider idProvider = new IdProvider();
 
     @Override
-    public synchronized Optional<Equipment> create(String name, String inventoryNumber) {
+    public synchronized Optional<Equipment> create(String name, String inventoryNumber, String actor) {
         if (findByInventoryNumber(inventoryNumber).isPresent()) {
             return Optional.empty();
         }
@@ -23,6 +26,22 @@ public class InMemoryEquipmentRepository implements EquipmentRepository {
         Equipment equipment = new Equipment(idProvider.nextId(), name, inventoryNumber);
         equipmentById.put(equipment.getId(), equipment);
         return Optional.of(equipment);
+    }
+
+    @Override
+    public synchronized Optional<Equipment> update(long id, String name, String inventoryNumber, String version, String actor) {
+        Equipment current = equipmentById.get(id);
+        if (current == null) {
+            return Optional.empty();
+        }
+        RecordVersion.requireCurrent(version, RecordVersion.of(current));
+        var sameNumber = findByInventoryNumber(inventoryNumber);
+        if (sameNumber.isPresent() && sameNumber.get().getId() != id) {
+            throw new AppException(ErrorCode.BUSINESS_RULE, "Этот инвентарный номер уже используется");
+        }
+        Equipment replacement = new Equipment(id, name, inventoryNumber);
+        equipmentById.put(id, replacement);
+        return Optional.of(replacement);
     }
 
     @Override
